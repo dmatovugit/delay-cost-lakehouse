@@ -36,3 +36,30 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local data directories
+data/
+output/
+state/
+
+# Compressed source files
+*.zip
+
+# Temporary and incomplete files
+*.part
+*.tmp
+
+# Local database files
+*.bak
+*.mdf
+*.ldf
+
+# Databricks authentication
+.databrickscfg
+.databricks/
+
+# Additional credential files
+*.pfx
+*.p12
+credentials.json
+secrets.json
