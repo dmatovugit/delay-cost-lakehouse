@@ -156,3 +156,58 @@ def get_last_sync_version(path=STATE_FILE):
     state = load_state(path)
 
     return state["last_sync_version"]
+
+# ==========================================
+# VALIDATE INCREMENTAL LOADING READINESS
+# ==========================================
+
+def validate_incremental_load(
+    current_version,
+    path=STATE_FILE
+):
+
+    state = load_state(path)
+
+    if state["baseline_completed"] is not True:
+
+        raise RuntimeError(
+            "Incremental loading is locked until "
+            "the baseline extraction is completed."
+        )
+
+    last_sync_version = state["last_sync_version"]
+
+    if (
+        type(last_sync_version) is not int
+        or last_sync_version < 0
+    ):
+
+        raise RuntimeError(
+            "Invalid synchronization watermark."
+        )
+
+    if (
+        type(current_version) is not int
+        or current_version < 0
+    ):
+
+        raise RuntimeError(
+            "Invalid SQL Server Change Tracking version."
+        )
+
+    if last_sync_version > current_version:
+
+        raise RuntimeError(
+            "Synchronization watermark is ahead "
+            "of the SQL Server Change Tracking version."
+        )
+
+    if state["pending_batch"] is not None:
+
+        raise RuntimeError(
+            "A pending extraction batch exists. "
+            "Complete extraction recovery before "
+            "loading additional source data."
+        )
+
+    return state

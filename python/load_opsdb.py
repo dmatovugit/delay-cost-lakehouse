@@ -2,6 +2,7 @@ from pathlib import Path
 from datetime import date
 from decimal import Decimal
 from dotenv import load_dotenv
+from .state_manager import validate_incremental_load
 
 import argparse
 import csv
@@ -419,9 +420,49 @@ def load_month(month):
                     "Enable Change Tracking on all three tables first"
                 )
 
-            raise RuntimeError(
-                "Incremental loading is locked until "
-                "the baseline extraction is completed"
+            state = validate_incremental_load(
+                ct_version
+            )
+
+            last_sync_version = state["last_sync_version"]
+
+            # Ensure the saved watermark is still valid
+            # for every tracked source table.
+
+            for source_table in (
+                "dbo.Aircraft",
+                "dbo.Airports",
+                "dbo.Flights"
+            ):
+
+                cursor.execute("""
+                    SELECT CHANGE_TRACKING_MIN_VALID_VERSION(
+                        OBJECT_ID(?)
+                    );
+                """, source_table)
+
+                min_valid_version = cursor.fetchone()[0]
+
+                if (
+                    min_valid_version is None
+                    or last_sync_version < min_valid_version
+                ):
+
+                    raise RuntimeError(
+                        f"Invalid or expired Change Tracking "
+                        f"watermark for {source_table}."
+                    )
+
+            print("Incremental loading guardrail: PASSED")
+
+            print(
+                f"Last synchronization version: "
+                f"{last_sync_version}"
+            )
+
+            print(
+                f"Current SQL Server version: "
+                f"{ct_version}"
             )
 
         # Check for existing unaudited flight records.
